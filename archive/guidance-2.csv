@@ -1,0 +1,77 @@
+index,1st Road Class,1st Road Class Desc
+0,1,Motorway
+1,2,A(M)
+2,3,A
+3,4,B
+4,5,C
+5,6,Unclassified
+6,,
+7,Road Surface,Road Surface Desc
+8,1,Dry
+9,2,Wet / Damp
+10,3,Snow
+11,4,Frost / Ice
+12,5,Flood (surface water over 3cm deep)
+13,,
+14,Lighting Conditions,Lighting Conditions Desc
+15,1,Daylight: street lights present
+16,2,Daylight: no street lighting
+17,3,Daylight: street lighting unknown
+18,4,Darkness: street lights present and lit
+19,5,Darkness: street lights present but unlit
+20,6,Darkness: no street lighting
+21,7,Darkness: street lighting unknown
+22,,
+23,Weather Conditions,Weather Conditions Desc
+24,1,Fine without high winds
+25,2,Raining without high winds
+26,3,Snowing without high winds
+27,4,Fine with high winds
+28,5,Raining with high winds
+29,6,Snowing with high winds
+30,7,Fog or mist – if hazard
+31,8,Other
+32,9,Unknown
+33,,
+34,Casualty Class,Casualty Class Desc
+35,1,Driver or rider
+36,2,Vehicle or pillion passenger
+37,3,Pedestrian
+38,,
+39,Casualty Severity,Casualty Severity Desc
+40,1,Fatal
+41,2,Serious
+42,3,Slight
+43,,
+44,Sex of Casualty,Sex of Casualty Desc
+45,1,Male
+46,2,Female
+47,,
+48,Age of Casualty,
+49,[Age given in years],
+50,,
+51,Type of Vehicle,Type of Vehicle Desc
+52,1,Pedal cycle
+53,2,M/cycle 50cc and under
+54,3,Motorcycle over 50cc and up to 125cc
+55,4,Motorcycle over 125cc and up to 500cc
+56,5,Motorcycle over 500cc
+57,6,[Not used]
+58,7,[Not used]
+59,8,Taxi/Private hire car
+60,9,Car
+61,10,Minibus (8 – 16 passenger seats)
+62,11,Bus or coach (17 or more passenger seats)
+63,12,[Not used]
+64,13,[Not used]
+65,14,Other motor vehicle
+66,15,Other non-motor vehicle
+67,16,Ridden horse
+68,17,Agricultural vehicle (includes diggers etc.)
+69,18,Tram / Light rail
+70,19,Goods vehicle 3.5 tonnes mgw and under
+71,20,Goods vehicle over 3.5 tonnes and under 7.5 tonnes mgw
+72,21,Goods vehicle 7.5 tonnes mgw and over
+73,22,Mobility Scooter
+74,90,Other Vehicle 
+75,97,Motorcycle - Unknown CC

@@ -1,0 +1,6 @@
+traffic_accidents_merged_2009_2019.csv
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+metrics_dl.json
+metrics_ml.json

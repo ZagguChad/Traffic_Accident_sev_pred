@@ -1,0 +1,566 @@
+Traffic Accident Severity Prediction: A comparison Study 
+1MOHAMMED AKOUR, 2OSAMA AL QASEM,  3FIRAS HANANDEH 
+1Computer Science, Prince Sultan University, Riyadh, SAUDI ARABIA 
+2Information Systems, Yarmouk university, Irbid, JORDAN 
+3Information Systems, Hashemite University, Irbid, JORDAN 
+ Abstract—Based on several reports, one of the main causes of human injuries and death is Traffic accidents. Many Communities 
+ar
+e suffering from the accidents at different level of severity. Traffic accident severity prediction might play a role in enhancing 
+the management and controlling the safety traffic. By utilizing existing road accident data, more accuracy of accident severity 
+prediction can be performed. This research paper aims to build an accurate traffic accident severity prediction model. The 
+proposed model is mainly based on ensemble machine learning algorithms i.e. Random Forest, XGBoost and decision tree. For 
+comparison purposes, the performance of the studied ensemble methods is compared with the base learners. Four measurements 
+are recorded and used for comparison. The findings of this papers shows that Balanced Random Forest, XGBoost and decision 
+tree provide a promising tool for predicting the injury severity of traffic accidents. Moreover, the voting (hard) has an advantage 
+over the other two representative classifiers. Compared with other classifiers, voting (hard) has a good ability to predict 
+fatal/serious injury. 
+Keywords—Traffic Accident Severity prediction, Injuries, Base learner Algorithms, Ensemble Algorithms 
+Received: June 17, 2021. Revised: Jane 4, 2022. Accepted: Jaly 15, 2022. Published: September 6, 2022.
+ 
+1. Intr
+oduction  
+Traffic accidents are considered as the main source of daily 
+injury and death. These accidents cause property losses at two 
+economic and social levels. Accident prediction and traffic 
+safety assessment is playing a crucial role in building an 
+effective traffic safety policy that led to reducing the rate of 
+traffic accidents and losses [1]. Too many studies report the 
+adverse influence of traffic accidents on countries’ economies, 
+traffic jams, environment pollution and the worst impact was 
+human death. Although of the noticeable growth of the smart 
+transportation systems that are produced by researchers and 
+governments, traffic accident prediction is still a big challenge 
+for these systems [2]. Several factors should be addressed to 
+assess and enhance the existing traffic policies. Traffic accident 
+severity prediction could participate in enhancing the 
+management and controlling the safety traffic. By utilizing 
+existing road accident data, more accuracy of accident severity 
+prediction can be performed.  
+World Health Organization (WHO) [3] showed that more 
+than 1.3 million died because the traffic accidents while around 
+50 million suffered from non-fatal injuries. As a conclusion of 
+their study, the report reveals that traffic accidents are placed in 
+the ninth cause of death worldwide.  The traffic accidents can 
+happen at any moment during the day, but if there is a system 
+that can help in predicting these accidents and severity then the 
+harm might be prevented or at least minimized their impact.  
+Studying the factors that cause the accidents can help in 
+navigating and predicting the accidents severity.  Several 
+researchers addressed these factors and their relationship with 
+the accident severity. They try to predict the accident severity 
+by utilizing different techniques and mechanisms on existing 
+traffic data. Machine learning classifiers were one of the techniques used to predict the traffic accident severity 
+[4,5,6,7,8]. The main purpose of this study is to address the 
+effectiveness of using ensemble learning methodology with 
+respect to base learner performance in traffic severity 
+prediction.  The studied ML performance is evaluated by 
+calculated 5 measurements i.e. accuracy, recall, precision, true 
+positive rate and false positive rate. Nine classifiers were used, 
+and the results were recorded. The comparison results reveal 
+that the voting achieved highest performance among stacking 
+models and other individual classifiers. 
+ 
+2. Related Works 
+ 
+Various studies have employed several methodologies to 
+discover the relationship between traffic accident severity and 
+its influencing factors. Moreover, these techniques are used to 
+predict the severity of the accidents after determining a set of 
+important factors. In this section some results of the previous 
+works in accident severity prediction are presented.  Wahab 
+and Jiang [9] studied the effectiveness of using four machine 
+learning in the field of predicting the motorcycle crash severity, 
+i.e. decision tree, J48, instance-based learning and random 
+forest (RF). This study is conducted on Ghana traffic data in 
+2019. The best accuracy is achieved by Random Forest (RF) 
+with 73.91% . The cause of the accidents is very important to 
+determine its severity. Mohammed [10] in 2014, used Traffic 
+data in Dubai to predict the causes of traffic accidents. Several 
+ML techniques were used, and the results were compared. The 
+best accuracy was around 75%. The study shows that the most 
+frequent causes of road traffic in Dubai were neglecting other 
+vehicles on the road or over-speeding. Jamal et al. [11], 
+Performed a comparative study between four ML techniques. 
+Mohammed Akour et al. 
+ 
+International Journal of Transportation Systems 
+http://www.iaras.org/iaras/journals/ijts
+ISSN: 2534-8876
+24
+Volume 7, 2022
+The performance of the eXtreme Gradient Boosting (XGBoost) 
+technique outperforms all other studied algorithms. Although 
+the XGBOOST is a new algorithm, it has achieved 0.95% 
+accuracy which is considered a high rate in comparison with 
+the body of art in this field. Although this prediction is mainly 
+conducted on Riyadh city traffic data within two years, still this 
+is a promising result, and the model could be used on other 
+data sets to generalize the result. 
+ 
+Investigating the influence of key factors that mainly cause 
+traffic accidents is very important.   AlMamlook  et al[12] like 
+other studies addressed these impacts and developed a model to 
+predict the accident traffic severity. Five ML are used to build 
+their model, and accuracy was the mainly used measurement to 
+assess the effectiveness of these algorithms. The results show 
+that Random Forests model outperforms other studied 
+algorithms in predicting the severity of traffic accidents. The 
+highest accuracy was 75.5% by RF algorithms. Gan et al. [13] 
+predict the traffic accident severity based on the Deep Forests 
+algorithm. Their model employed the Deep Forests algorithm, 
+while a dataset from United Kingdom road traffic is used to 
+evaluate their proposed prediction model. In this study, the 
+performance of the proposed model is compared with other 
+addressed ML algorithms. The results show the superiority of 
+the proposed model as it shows promising stability. Yassin[14]  
+Before developing the proposed model, the author tries to 
+address and extract the most significant influencing factors for 
+accident severity prediction. To achieve this target Random 
+forest and Hybrid K-means approaches are developed. The 
+developed technique is mainly evaluated in comparison with 
+deep neural networks. Based on the comparison result, the 
+proposed approach outperforms the studied classifiers in terms 
+of prediction accuracy.  
+ 
+3. Rersearch Methodology 
+ 
+Machine learning(ML) techniques are applied in this paper 
+for the purpose of crash severity prediction. ML algorithms 
+used in classifying datasets that can produce promising results 
+due to their flexibility in implementation, multi-dimensional 
+data processing capability. Our solution will follow a 
+framework consisting of three main steps: preparing the data, 
+features selection, and Classification executed in order to 
+obtain the severity prediction. The methodology will be further 
+discussed in the following sections. Fig. 1 illustrates the steps 
+of our method.  
+FIGURE 2: RESEARCH METHODOLOGY  
+ 
+3.1 Data Set 
+For the accurate prediction of the crash severity, a huge 
+number of accident records with detailed information is needed 
+to be applied on proposed approaches. In this work, the dataset 
+collected from the Leeds City Council consists of a total 
+27,540 traffic road accidents recorded from the year 2009- 2019 
+in England. Data includes location, number of vehicles and 
+people involved, weather and lightning conditions, road surface 
+and  
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Mohammed Akour et al. 
+ 
+International Journal of Transportation Systems 
+http://www.iaras.org/iaras/journals/ijts
+ISSN: 2534-8876
+25
+Volume 7, 2022
+TABLE I.   
+DATASET 
+SAMPLE 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+severity of any casualties. Table. 1 show sample from Leeds 
+dataset. The traffic data recorded has two types of injury 
+severities. The fatal and serious Injury (0) is an injury where 
+the casualty died or the victim of the crash was admitted at the 
+hospital for medical attention. Whereas the slight injury (1) is a 
+victim was admitted at the hospital for less than 24 hours. The 
+features and their descriptions are presented in Table. 2.  
+TABLE II.  DATASET FEATURE DESCRIPTION  
+ 
+3.2 Preprocessing 
+ 
+Some pre-processing is an important step in which raw data 
+is processed in a way that the system can understand it 
+efficiently before applying ML algorithms. Real data is 
+generally incomplete and missing values. For that, 
+Preprocessing is a crucial phase to solve these problems and 
+improve the quality and accuracy of the data.  During this step, 
+raw data is transformed into a dataset for knowledge discovery. 
+The Data preprocessing stages include the following: 
+ 
+- Data Integration: in this step merging 11 datasets into a 
+single and combined view. 
+- Data Cleaning: Real data has the tendency to be 
+incomplete, noisy and uncertain. Data Cleaning aids in 
+filling the missing values, smooths out noise and 
+detects outsider and precise unpredictability in the data. 
+- Reduction: consist of removal of few repeating data, 
+dimensionality reduction and aggregation. 
+  
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+- Sampling: is a method of converting data from several 
+similar samples into a single labelled dataset in order 
+to reduce the amount of variation in the datasets.in 
+Leeds dataset, the sampling becomes as described in 
+Table. 3. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+TABLE III.  FEATURE SAMPLING 
+ clas
+s Eastin
+g Northin
+g Numbe
+r of 
+Vehicle
+s Time 
+(24hr
+) 1st 
+Ro3d 
+5l3ss  Road 
+Surfa
+ce Lightin
+g 
+Condit
+ions Weath
+er 
+Condit
+ions Casualt
+y Class  Sex of 
+Casualty Age of 
+Casualty Type 
+of 
+Vehicl
+e 
+0 42909
+3 436258 1 55 6 1 4 1 3 1 44 9 
+1 43472
+3 435534 1 2335 6 1 4 1 1 2 23 9 
+0 44117
+3 433047 1 1645 6 1 4 1 3 2 12 9 
+0 42848
+7 431364 1 1723 3 1 4 1 3 1 15 9 
+ Feature 
+Road 
+Class Road Surface  Lighting Conditions  Weather Conditions  Casualty 
+Class Type of Vehicle  Type of Vehicle  
+descri
+ption 1 
+Motorw
+ay 
+2 A(M) 
+3 A 
+4 B 
+5 C 
+6 
+Unclass
+ified 1 Dry 
+2 Wet / Damp  
+3 Snow 
+4 Frost / Ice  
+5 Flood 
+(surface water 
+over 3cm deep)  1 Daylight: street lights present  
+2 Daylight: no street lighting  
+3 Daylight: street lighting 
+unknown 
+4 Darkness: street lights present 
+and lit 
+5 Darkness: street lights present 
+but unlit 
+6 Darkness: no street lighting  
+7 Darkness: street lighting 
+unknown 1 Fine without high 
+winds 
+2 Raining without high 
+winds 
+3 Snowing without high 
+winds 
+4 Fine with high winds  
+5 Raining with high 
+winds 
+6 Snowing with high 
+winds 
+7 Fog or mist – if hazard 
+8 Other 1 Driver or 
+rider 
+2 Vehicle or 
+pillion 
+passenger  
+3 Pedestrian  1 Pedal cycle  
+2 M/cycle 50cc and 
+under 
+3 Motorcycle over 50cc 
+and up to 125cc  
+4 Motorcycle over 125cc 
+and up to 500cc  
+5 Motorcycle over 500cc  
+8 Taxi/Private hire car 
+9 Car 
+10 Minibus (8 – 16 
+passenger seats)  
+11 Bus or coach (17 or 
+more passenger seats)  
+ 14 Other motor vehicle  
+15 Other non -motor vehicle  
+16 Ridden horse  
+17 Agricultural vehicle (includes 
+diggers etc.)  
+18 Tram / Light rail  
+19 Goods vehicle 3.5 ton nes and under  
+20 Goods vehicle over 3.5 tonnes and 
+under 7.5 tonnes  
+21 Goods vehicle 7.5 tonnes and over  
+22 Mobility Scooter  
+90 Other Vehicle  
+97 Motorcycle - Unknown CC  
+ Feature 
+Road 
+Surfac
+e Lighting 
+Condition
+s Weather 
+Condition
+s Type of Vehicle  
+descriptio
+n 1 Dry 
+0 not 
+dray 1 Daylight  
+0 
+Darkness 
+ 1 Fine  
+2 Raining  
+3 Snowing  
+4 Other 1 Pedal 
+cycle/Motorcycl
+e  
+2 Taxi/Car  
+3 larger vehicle  
+Mohammed Akour et al. 
+ 
+International Journal of Transportation Systems 
+http://www.iaras.org/iaras/journals/ijts
+ISSN: 2534-8876
+26
+Volume 7, 2022
+3.3 Outlier Removal 
+ 
+Outlier is an anomaly, abnormalities or discordance, also 
+known as an observation which differs so much from other 
+observations. Outlier detection is to find those anomalies data 
+and remove it. There are various outlier removal techniques 
+available, in this paper used Zscore based outlier detection. 
+3.4 Feature Selection 
+ 
+Feature Selection is a useful method that enhances the 
+performance of the model, by removing inconsistent, 
+irrelevant, and redundant features. This helps in reducing the 
+computational time and complexity of the model. Therefore, in 
+the Leeds dataset eliminating four attributes does not affect the 
+accuracy of the model.  
+3.5 Model training 
+ 
+The main reason to conduct this study is to evaluate the 
+performance of ensemble algorithms and compare it with 
+individual classifiers. The algorithm frequency utilized in the 
+previous study is dependent on for selection of base 
+classifier.in this phase involves training of the Classifier using 
+the Leeds dataset. In this phase, various algorithms wer e 
+analyzed and selected based on their accuracy, recall, 
+precision, true positive rate and True Negative rate score. The 
+algorithms applied and the results shown in Table 4. 
+TABLE IV.  ALGORITHMS PREDICTION PERFORMANCE  
+ 
+CLASSIFIER  ACCUR
+ACY RECA
+LL PRECIS
+ION TN
+R TP
+R 
+LogisticRegressi
+on 0.874 1 0.874 0 1 
+GaussianNB  .863 .979 .874 .05
+5 .97
+9 
+k-
+nearest neighbor .863 .979 .878 .06
+1 .97
+9 
+RandomForest  .870 .985 .880 .06
+8 .98
+5 
+DecisionTree  .792 .873 .887 .22
+7 .87
+3 
+AdaBoost  .873 .997 .875 .01
+3 .97
+8 
+CNN 0.874 1 0.874 0 1 
+CNN-LSTM 0.874 1 0.874 0 1 
+CascadeForest  .87 .873 .873 .02
+7 .99
+6 
+BalancedRando
+mForest .783 .79 .81 .32
+0 .85
+4 
+XGBoost  .869 .98 .883 .11
+2 .98 
+LGBM .871 .992 .876 .05
+3 .99
+2  
+3.6 Ensemble learning 
+ 
+Final stage is using the Stacking and voting ensemble 
+method to predict the severity. Balanced Random Forest, 
+XGBoost and decision tree are the algorithms selected for 
+creating stacking and (hard and soft) voting models. The 
+Ensemble Learning Model is created as illustrated in Fig. 2. 
+ 
+ 
+FIGURE 2: ENSEMBLE LEARNING 
+ 
+ 
+4. Result and Discussion 
+ 
+This section presents and discusses the experiments and the 
+results for the different ensemble algorithms. Comparisons and 
+exploration were discussed to see which model provides the 
+best prediction for traffic accident severity. We evaluated the 
+performance of the models using accuracy, recall, precision, 
+true positive rate and false positive rate. Evaluation measures 
+for each model Summarized in Table 5. 
+ 
+TABLE V.  ENSEMBLE ALGORITHMS PERFORMANCE  
+ 
+In this study authors adopt the specificity (TNR) to make 
+the prediction performance comparison. For example, when the 
+test-data that identifies all persons as being negative for a 
+particular injury is very specific. As shown in Table 5, the 
+voting (hard) ensemble method achieves the highest TNR 
+among all the others. Therefore, there is no doubt that the 
+voting (hard) has an advantage over the other two 
+representative classifiers. Compared with other classifiers, 
+voting (hard) has a good ability to predict fatal/serious injury. 
+ 
+ 
+CLASSIFI
+ER ACCURA
+CY RECA
+LL PRECISI
+ON TN
+R TP
+R 
+Voting 
+(hard) .831 .906 .90 .33
+0 .90
+6 
+Voting 
+(soft) .826 .904 .897 .28
+9 .90
+4 
+Stacking  .872 .995 .875 .02
+9 .99
+5 
+Mohammed Akour et al. 
+ 
+International Journal of Transportation Systems 
+http://www.iaras.org/iaras/journals/ijts
+ISSN: 2534-8876
+27
+Volume 7, 2022
+ 
+5. Conclusion and Ffuture Work 
+ 
+The analysis of road accident severity is a promising 
+research area. The present study investigated the efficiency of 
+the three ML classifiers creating ensemble methods to build 
+reliable classifiers. This includes Balanced Random Forest, 
+XGBoost and decision tree. The test results show that the 
+voting seemed to perform better than stacking models and 
+other individual classifiers. In the future work, author aim to 
+search for bigger dataset where the Key factor causing traffic 
+crashes can be studied, and the performance of the algorithms 
+can be compared.  The main limitation of this study is that the 
+addressed dataset may not contains all important factors such 
+as passenger information, traffic conditions etc., which may 
+impact the accident severity.  
+ 
+ 
+References 
+ 
+[1] MENG, X. H., ZHENG, L., & QIN, G. M. (2009). Traffic Accidents 
+Prediction and Prominent Influencing Factors Analysis Based on Fuzzy 
+Logic [J]. Journal of transportation systems engineering and information 
+Technology, 2, 015 
+[2] Pu, Z., Li, Z., Jiang, Y., & Wang, Y. (2020). Full Bayesian before-after 
+analysis of safety effects of variable speed limit system. IEEE 
+transactions on intelligent transportation systems. 
+[3] WHO | Road traffic injuries, 2017. WHO. 
+[4] De Oña, J., López, G., Mujalli, R., & Calvo, F. J. (2013). Analysis of 
+traffic accidents on rural highways using Latent Class Clustering and 
+Bayesian Networks. Accident Analysis & Prevention, 51, 1-10. [5] Dadashova, B., Ramírez, B. A., McWilliams, J. M., & Izquierdo, F. A. 
+(2016). The identification of patterns of interurban road accident 
+frequency and severity using road geometry and traffic indicators. 
+Transportation research procedia, 14, 4122-4129. 
+[6] Yan, Z., Lu, X., & Hu, W. (2020). Analysis of factors affecting traffic 
+accident severity based on heteroskedasticity ordinal Logit. In ICTE 
+2019 (pp. 422-435). Reston, VA: American Society of Civil Engineers. 
+[7] Mujalli, R. O., López, G., & Garach, L. (2016). Bayes classifiers for 
+imbalanced traffic accidents datasets. Accident Analysis & Prevention, 
+88, 37-51. 
+[8] Zhang, X. F., & Fan, L. (2013, May). A decision tree approach for 
+traffic accident analysis of Saskatchewan highways. In 2013 26th IEEE 
+Canadian Conference on Electrical and Computer Engineering (CCECE) 
+(pp. 1-4). IEEE. 
+[9] Wahab, L. and Jiang, H., 2019. A comparative study on machin e 
+learning based algorithms for prediction of motorcycle crash 
+severity. PLoS one, 14(4), p.e0214966. 
+[10] Mohamed, E. A. (2014). Predicting causes of traffic road accidents using 
+multi-class support vector machines. Journal of Communication and 
+Computer, 11(5), 441-447. 
+[11] Jamal, A., Zahid, M., Tauhidur Rahman, M., Al-Ahmadi, H. M., 
+Almoshaogeh, M., Farooq, D., & Ahmad, M. (2021). Injury severity 
+prediction of traffic crashes with ensemble machine learning techniques: 
+a comparative study. International journal of injury control and safety 
+promotion, 1-20. 
+[12] AlMamlook, R. E., Kwayu, K. M., Alkasisbeh, M. R., & Frefer, A. A. 
+(2019, April). Comparison of machine learning algorithms for predicting 
+traffic accident severity. In 2019 IEEE Jordan International Joint 
+Conference on Electrical Engineering and Information Technology 
+(JEEIT) (pp. 272-276). IEEE. 
+[13] Gan, J., Li, L., Zhang, D., Yi, Z., & Xiang, Q. (2020). An alternative 
+method for traffic accident severity prediction: using deep forests 
+algorithm. Journal of advanced transportation, 2020. 
+[14] Yassin, S. S. (2020). Road accident prediction and model interpretation 
+using a hybrid K-means and random forest algorithm approach. SN 
+Applied Sciences, 2(9), 1-13. 
+ 
+ 
+ 
+ 
+ 
+ 
+Mohammed Akour et al. 
+ 
+International Journal of Transportation Systems 
+http://www.iaras.org/iaras/journals/ijts
+ISSN: 2534-8876
+28
+Volume 7, 2022
