@@ -722,12 +722,12 @@ y_pred_vs = voting_soft.predict(X_test)
 
 from sklearn.metrics import accuracy_score, precision_score, recall_score, confusion_matrix
 
-cm = confusion_matrix(y_test, y_pred_hard)
+cm = confusion_matrix(y_test, y_pred_vs)
 TN, FP, FN, TP = cm.ravel()
 
-accuracy = accuracy_score(y_test, y_pred_hard)
-precision = precision_score(y_test, y_pred_hard)
-recall = recall_score(y_test, y_pred_hard)
+accuracy = accuracy_score(y_test, y_pred_vs)
+precision = precision_score(y_test, y_pred_vs)
+recall = recall_score(y_test, y_pred_vs)
 
 TPR = TP/(TP+FN)
 TNR = TN/(TN+FP)
@@ -775,12 +775,12 @@ y_pred_stack = stacking.predict(X_test)
 
 from sklearn.metrics import accuracy_score, precision_score, recall_score, confusion_matrix
 
-cm = confusion_matrix(y_test, y_pred_hard)
+cm = confusion_matrix(y_test, y_pred_stack)
 TN, FP, FN, TP = cm.ravel()
 
-accuracy = accuracy_score(y_test, y_pred_hard)
-precision = precision_score(y_test, y_pred_hard)
-recall = recall_score(y_test, y_pred_hard)
+accuracy = accuracy_score(y_test, y_pred_stack)
+precision = precision_score(y_test, y_pred_stack)
+recall = recall_score(y_test, y_pred_stack)
 
 TPR = TP/(TP+FN)
 TNR = TN/(TN+FP)
@@ -797,8 +797,65 @@ print("Confusion Matrix:\n", cm)
 # In[99]:
 
 
-df_clean.to_csv("cleaned_dataset.csv", index=False)
+# --- ADDED FOR AUDIT DEFENSIBILITY ---
 
+# 2.4 Feature Importance Analysis
+print("\n--- Feature Importance Analysis ---")
+brf.fit(X_train, y_train)
+importances = brf.feature_importances_
+feature_names = X.columns
+feat_imp = pd.Series(importances, index=feature_names).sort_values(ascending=False)
+print("Feature Importances:\n", feat_imp)
+
+# Identify the 4 least important features
+bottom_4_features = feat_imp.tail(4).index.tolist()
+print(f"\nThe 4 least important features verified mathematically are: {bottom_4_features}")
+
+# Removing them to prove it doesn't hurt accuracy
+X_train_reduced = X_train.drop(columns=bottom_4_features)
+X_test_reduced = X_test.drop(columns=bottom_4_features)
+
+print("\nRe-evaluating Hard Voting without the 4 least important features:")
+hard_voting.fit(X_train_reduced, y_train)
+y_pred_hv_reduced = hard_voting.predict(X_test_reduced)
+cm_reduced = confusion_matrix(y_test, y_pred_hv_reduced)
+acc_reduced = accuracy_score(y_test, y_pred_hv_reduced)
+TN_r, FP_r, FN_r, TP_r = cm_reduced.ravel()
+tnr_reduced = TN_r / (TN_r + FP_r)
+print(f"Accuracy (Reduced): {acc_reduced:.4f}")
+print(f"TNR (Reduced): {tnr_reduced:.4f}")
+
+
+# 2.2 Stratified K-Fold Cross Validation
+print("\n--- 5-Fold Stratified Cross Validation ---")
+from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.metrics import make_scorer
+
+def tnr_score(y_true, y_pred):
+    cm = confusion_matrix(y_true, y_pred)
+    if cm.shape == (2, 2):
+        TN, FP, FN, TP = cm.ravel()
+        return TN / (TN + FP)
+    return 0.0
+
+scoring = {'accuracy': 'accuracy', 'tnr': make_scorer(tnr_score)}
+skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+for name, model in [("Hard Voting", hard_voting), ("Soft Voting", voting_soft), ("Stacking", stacking)]:
+    print(f"Evaluating {name} with 5-Fold CV...")
+    cv_results = cross_validate(model, X, y, cv=skf, scoring=scoring, n_jobs=1)
+    
+    mean_acc = cv_results['test_accuracy'].mean()
+    std_acc = cv_results['test_accuracy'].std()
+    mean_tnr = cv_results['test_tnr'].mean()
+    std_tnr = cv_results['test_tnr'].std()
+    
+    print(f"{name} 5-Fold Accuracy: {mean_acc:.4f} +/- {std_acc:.4f}")
+    print(f"{name} 5-Fold TNR: {mean_tnr:.4f} +/- {std_tnr:.4f}\n")
+
+# -------------------------------------
+
+df_clean.to_csv("cleaned_dataset.csv", index=False)
 
 # In[137]:
 

@@ -1,0 +1,593 @@
+--- Cell 1 ---
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import scipy.stats as stats
+import warnings
+warnings.filterwarnings('ignore')
+
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.metrics import (accuracy_score, precision_score, recall_score,
+                              confusion_matrix, make_scorer)
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import VotingClassifier, StackingClassifier
+from sklearn.linear_model import LogisticRegression
+from imblearn.ensemble import BalancedRandomForestClassifier
+from xgboost import XGBClassifier
+
+import torch
+import torch.nn as nn
+import torch.optim as optim
+from torch.utils.data import DataLoader, TensorDataset
+
+print("All libraries loaded successfully.")
+print(f"PyTorch version: {torch.__version__}")
+print(f"CUDA available: {torch.cuda.is_available()}")
+--- Outputs ---
+All libraries loaded successfully.
+PyTorch version: 2.7.0+cu118
+CUDA available: True
+
+
+--- Cell 2 ---
+print("Loading and Preprocessing Data...")
+df = pd.read_csv('../traffic_accidents_merged_2009_2019.csv')
+print(f"Raw dataset shape: {df.shape}")
+
+# ── Severity mapping: Fatal/Serious=0 (minority), Slight=1 (majority)
+severity_mapping = {'Fatal': 0, 'Serious': 0, 'Slight': 1}
+df['Casualty Severity'] = df['Casualty Severity'].map(severity_mapping)
+df = df.dropna(subset=['Casualty Severity'])
+print(f"Class distribution:\n{df['Casualty Severity'].value_counts()}")
+
+# ── Drop non-predictive identifier/spatial columns (paper drops 4 attributes)
+drop_cols = ['Reference Number', 'Easting', 'Northing', 'Accident Date', 'Time (24hr)']
+df = df.drop(columns=[c for c in drop_cols if c in df.columns], errors='ignore')
+
+# ── Label encode remaining categorical columns
+for col in df.select_dtypes(include=['object']).columns:
+    df[col] = LabelEncoder().fit_transform(df[col].astype(str))
+
+# ── Fill any remaining nulls with column median
+df = df.fillna(df.median(numeric_only=True))
+
+# ── Z-score outlier removal on numeric columns (paper uses z < 3)
+numeric_cols = df.select_dtypes(include=[np.number]).columns.drop('Casualty Severity')
+z_scores = np.abs(stats.zscore(df[numeric_cols].fillna(0)))
+df = df[(z_scores < 3).all(axis=1)].copy()
+print(f"After outlier removal: {df.shape}")
+
+# ── Save feature names BEFORE converting to numpy
+feature_names = df.drop(columns=['Casualty Severity']).columns.tolist()
+print(f"Features used ({len(feature_names)}): {feature_names}")
+
+X_raw = df.drop(columns=['Casualty Severity']).values
+y = df['Casualty Severity'].astype(int).values
+
+# ── FIX: Split FIRST, then fit scaler only on train (no data leakage)
+X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+    X_raw, y, test_size=0.2, random_state=42, stratify=y
+)
+
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train_raw)   # fit on train only
+X_test  = scaler.transform(X_test_raw)        # transform test using train stats
+
+# ── Full scaled dataset for cross-validation
+X_full = scaler.transform(X_raw)
+
+global_metrics = {}
+print(f"\nTrain: {X_train.shape}, Test: {X_test.shape}")
+print(f"Train class ratio: {np.bincount(y_train) / len(y_train)}")
+print(f"Test  class ratio: {np.bincount(y_test)  / len(y_test)}")
+--- Outputs ---
+Loading and Preprocessing Data...
+Raw dataset shape: (27678, 16)
+Class distribution:
+Casualty Severity
+1.0    23997
+0.0     3541
+Name: count, dtype: int64
+After outlier removal: (25663, 11)
+Features used (10): ['Year', 'Number of Vehicles', '1st Road Class', 'Road Surface', 'Lighting Conditions', 'Weather Conditions', 'Casualty Class', 'Sex of Casualty', 'Age of Casualty', 'Type of Vehicle']
+
+Train: (20530, 10), Test: (5133, 10)
+Train class ratio: [0.12781296 0.87218704]
+Test  class ratio: [0.12780051 0.87219949]
+
+
+--- Cell 3 ---
+def evaluate(y_true, y_pred):
+    """Compute all 5 metrics used in the base paper: Accuracy, Precision, Recall, TPR, TNR."""
+    acc  = accuracy_score(y_true, y_pred)
+    prec = precision_score(y_true, y_pred, average='binary', pos_label=1, zero_division=0)
+    rec  = recall_score(y_true, y_pred, average='binary', pos_label=1, zero_division=0)
+    cm   = confusion_matrix(y_true, y_pred)
+    if cm.shape == (2, 2):
+        tn, fp, fn, tp = cm.ravel()
+        tpr = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        tnr = tn / (tn + fp) if (tn + fp) > 0 else 0.0
+    else:
+        tpr, tnr = 0.0, 0.0
+    return {
+        "Accuracy":  round(float(acc),  4),
+        "Precision": round(float(prec), 4),
+        "Recall":    round(float(rec),  4),
+        "TPR":       round(float(tpr),  4),
+        "TNR":       round(float(tnr),  4)
+    }
+
+print("evaluate() function defined.")
+--- Outputs ---
+evaluate() function defined.
+
+
+--- Cell 4 ---
+print("=" * 55)
+print("TRAINING ML BASE LEARNERS")
+print("=" * 55)
+
+# ── FIX: Using BalancedRandomForestClassifier from imbalanced-learn
+# (paper uses BRF with internal undersampling, NOT sklearn RF with class_weight)
+dt  = DecisionTreeClassifier(random_state=42)
+brf = BalancedRandomForestClassifier(n_estimators=100, random_state=42)
+xgb = XGBClassifier(eval_metric='logloss', random_state=42, use_label_encoder=False)
+
+for name, model in [("Decision Tree", dt), ("Balanced Random Forest", brf), ("XGBoost", xgb)]:
+    print(f"Training {name}...")
+    model.fit(X_train, y_train)
+    global_metrics[name] = evaluate(y_test, model.predict(X_test))
+    m = global_metrics[name]
+    print(f"  Accuracy={m['Accuracy']}  Precision={m['Precision']}  TNR={m['TNR']}")
+
+print()
+print("=" * 55)
+print("TRAINING ENSEMBLE METHODS")
+print("=" * 55)
+
+# ── Voting Hard
+print("Training Voting (Hard)...")
+voting_hard = VotingClassifier(
+    estimators=[('dt', dt), ('brf', brf), ('xgb', xgb)],
+    voting='hard'
+)
+voting_hard.fit(X_train, y_train)
+global_metrics['Voting (Hard)'] = evaluate(y_test, voting_hard.predict(X_test))
+m = global_metrics['Voting (Hard)']
+print(f"  Accuracy={m['Accuracy']}  Precision={m['Precision']}  TNR={m['TNR']}")
+
+# ── Voting Soft
+print("Training Voting (Soft)...")
+voting_soft = VotingClassifier(
+    estimators=[('dt', dt), ('brf', brf), ('xgb', xgb)],
+    voting='soft'
+)
+voting_soft.fit(X_train, y_train)
+global_metrics['Voting (Soft)'] = evaluate(y_test, voting_soft.predict(X_test))
+m = global_metrics['Voting (Soft)']
+print(f"  Accuracy={m['Accuracy']}  Precision={m['Precision']}  TNR={m['TNR']}")
+
+# ── Stacking (was completely missing in old notebook)
+print("Training Stacking...")
+stacking = StackingClassifier(
+    estimators=[('dt', dt), ('brf', brf), ('xgb', xgb)],
+    final_estimator=LogisticRegression(max_iter=1000),
+    cv=5
+)
+stacking.fit(X_train, y_train)
+global_metrics['Stacking'] = evaluate(y_test, stacking.predict(X_test))
+m = global_metrics['Stacking']
+print(f"  Accuracy={m['Accuracy']}  Precision={m['Precision']}  TNR={m['TNR']}")
+
+print("\nML + Ensemble training complete.")
+--- Outputs ---
+=======================================================
+TRAINING ML BASE LEARNERS
+=======================================================
+Training Decision Tree...
+  Accuracy=0.7888  Precision=0.8908  TNR=0.2774
+Training Balanced Random Forest...
+  Accuracy=0.7276  Precision=0.9287  TNR=0.6098
+Training XGBoost...
+  Accuracy=0.8627  Precision=0.8804  TNR=0.096
+
+=======================================================
+TRAINING ENSEMBLE METHODS
+=======================================================
+Training Voting (Hard)...
+  Accuracy=0.8102  Precision=0.8937  TNR=0.279
+Training Voting (Soft)...
+  Accuracy=0.8141  Precision=0.8912  TNR=0.253
+Training Stacking...
+  Accuracy=0.8693  Precision=0.8745  TNR=0.0274
+
+ML + Ensemble training complete.
+
+
+--- Cell 5 ---
+print("=" * 55)
+print("TRAINING DEEP LEARNING MODELS")
+print("=" * 55)
+
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+print(f"Device: {device}")
+
+X_train_t = torch.tensor(X_train, dtype=torch.float32).unsqueeze(1).to(device)
+X_test_t  = torch.tensor(X_test,  dtype=torch.float32).unsqueeze(1).to(device)
+y_train_t = torch.tensor(y_train, dtype=torch.long).to(device)
+
+train_dataset = TensorDataset(X_train_t, y_train_t)
+train_loader  = DataLoader(train_dataset, batch_size=256, shuffle=True)
+features_n    = X_train.shape[1]
+
+# ── CNN (1D-Conv on tabular features, matching paper architecture)
+class CNNModel(nn.Module):
+    def __init__(self, input_size):
+        super().__init__()
+        self.conv1 = nn.Conv1d(1, 16, kernel_size=3, padding=1)
+        self.relu  = nn.ReLU()
+        self.fc1   = nn.Linear(16 * input_size, 2)
+    def forward(self, x):
+        x = self.relu(self.conv1(x))
+        x = x.view(x.size(0), -1)
+        return self.fc1(x)
+
+print("Training CNN...")
+cnn       = CNNModel(features_n).to(device)
+criterion = nn.CrossEntropyLoss()
+optimizer = optim.Adam(cnn.parameters(), lr=0.001)
+
+for epoch in range(10):
+    for inputs, targets in train_loader:
+        optimizer.zero_grad()
+        loss = criterion(cnn(inputs), targets)
+        loss.backward()
+        optimizer.step()
+
+cnn.eval()
+with torch.no_grad():
+    y_pred_cnn = torch.argmax(cnn(X_test_t), dim=1).cpu().numpy()
+global_metrics['CNN'] = evaluate(y_test, y_pred_cnn)
+m = global_metrics['CNN']
+print(f"  Accuracy={m['Accuracy']}  TNR={m['TNR']}")
+
+# ── CNN-LSTM
+class CNNLSTMModel(nn.Module):
+    def __init__(self, input_size):
+        super().__init__()
+        self.conv1 = nn.Conv1d(1, 16, kernel_size=3, padding=1)
+        self.relu  = nn.ReLU()
+        self.lstm  = nn.LSTM(input_size=16, hidden_size=8, batch_first=True)
+        self.fc    = nn.Linear(8 * input_size, 2)
+    def forward(self, x):
+        x = self.relu(self.conv1(x))
+        x = x.transpose(1, 2)
+        x, _ = self.lstm(x)
+        x = x.contiguous().view(x.size(0), -1)
+        return self.fc(x)
+
+print("Training CNN-LSTM...")
+cnn_lstm   = CNNLSTMModel(features_n).to(device)
+optimizer2 = optim.Adam(cnn_lstm.parameters(), lr=0.001)
+
+for epoch in range(10):
+    for inputs, targets in train_loader:
+        optimizer2.zero_grad()
+        loss = criterion(cnn_lstm(inputs), targets)
+        loss.backward()
+        optimizer2.step()
+
+cnn_lstm.eval()
+with torch.no_grad():
+    y_pred_lstm = torch.argmax(cnn_lstm(X_test_t), dim=1).cpu().numpy()
+global_metrics['CNN-LSTM'] = evaluate(y_test, y_pred_lstm)
+m = global_metrics['CNN-LSTM']
+print(f"  Accuracy={m['Accuracy']}  TNR={m['TNR']}")
+
+print("\nPipeline complete!")
+--- Outputs ---
+=======================================================
+TRAINING DEEP LEARNING MODELS
+=======================================================
+Device: cuda
+Training CNN...
+  Accuracy=0.8712  TNR=0.0122
+Training CNN-LSTM...
+  Accuracy=0.872  TNR=0.003
+
+Pipeline complete!
+
+
+--- Cell 7 ---
+our_df = pd.DataFrame(global_metrics).T
+print("=" * 55)
+print("PROJECT METRICS (Our Replication)")
+print("=" * 55)
+display(our_df.round(4))
+
+fig, axes = plt.subplots(3, 2, figsize=(15, 15))
+axes = axes.flatten()
+for i, metric in enumerate(our_df.columns):
+    our_df[metric].plot(kind='bar', ax=axes[i], title=metric,
+                        color='steelblue', edgecolor='black')
+    axes[i].set_ylim(0, 1.05)
+    axes[i].tick_params(axis='x', rotation=45)
+    for p in axes[i].patches:
+        axes[i].annotate(f'{p.get_height():.3f}',
+                         (p.get_x() + p.get_width()/2, p.get_height() + 0.01),
+                         ha='center', fontsize=8)
+plt.tight_layout()
+plt.savefig('our_metrics.png', dpi=150, bbox_inches='tight')
+plt.show()
+--- Outputs ---
+=======================================================
+PROJECT METRICS (Our Replication)
+=======================================================
+
+                        Accuracy  Precision  Recall     TPR     TNR
+Decision Tree             0.7888     0.8908  0.8637  0.8637  0.2774
+Balanced Random Forest    0.7276     0.9287  0.7449  0.7449  0.6098
+XGBoost                   0.8627     0.8804  0.9750  0.9750  0.0960
+Voting (Hard)             0.8102     0.8937  0.8881  0.8881  0.2790
+Voting (Soft)             0.8141     0.8912  0.8964  0.8964  0.2530
+Stacking                  0.8693     0.8745  0.9926  0.9926  0.0274
+CNN                       0.8712     0.8732  0.9971  0.9971  0.0122
+CNN-LSTM                  0.8720     0.8725  0.9993  0.9993  0.0030
+<Figure size 1500x1500 with 6 Axes>
+
+--- Cell 8 ---
+print("=" * 55)
+print("BASE PAPER COMPARISON")
+print("=" * 55)
+
+base_paper = {
+    "Decision Tree":          {"Accuracy": 0.792, "Precision": 0.887, "Recall": 0.873, "TPR": 0.873, "TNR": 0.227},
+    "Balanced Random Forest": {"Accuracy": 0.783, "Precision": 0.810, "Recall": 0.790, "TPR": 0.854, "TNR": 0.320},
+    "XGBoost":                {"Accuracy": 0.869, "Precision": 0.883, "Recall": 0.980, "TPR": 0.980, "TNR": 0.112},
+    "Voting (Hard)":          {"Accuracy": 0.831, "Precision": 0.900, "Recall": 0.906, "TPR": 0.906, "TNR": 0.330},
+    "Voting (Soft)":          {"Accuracy": 0.826, "Precision": 0.897, "Recall": 0.904, "TPR": 0.904, "TNR": 0.289},
+    "Stacking":               {"Accuracy": 0.872, "Precision": 0.875, "Recall": 0.995, "TPR": 0.995, "TNR": 0.029},
+    "CNN":                    {"Accuracy": 0.874, "Precision": 0.874, "Recall": 1.000, "TPR": 1.000, "TNR": 0.000},
+    "CNN-LSTM":               {"Accuracy": 0.874, "Precision": 0.874, "Recall": 1.000, "TPR": 1.000, "TNR": 0.000},
+}
+
+base_df = pd.DataFrame(base_paper).T
+
+# ── Side-by-side delta table
+common_models = [m for m in base_paper if m in our_df.index]
+print(f"\n{'Model':<26} {'Metric':<12} {'Paper':>7} {'Ours':>7} {'Delta':>8}")
+print("-" * 65)
+for model in common_models:
+    for metric in ["Accuracy", "Precision", "Recall", "TPR", "TNR"]:
+        p = base_df.loc[model, metric]
+        o = our_df.loc[model, metric] if model in our_df.index else float('nan')
+        d = o - p
+        flag = "✓" if abs(d) < 0.02 else ("~" if abs(d) < 0.06 else "✗")
+        print(f"{flag} {model:<25} {metric:<12} {p:>7.3f} {o:>7.3f} {d:>+8.3f}")
+    print()
+
+# ── Bar chart comparison per metric
+for metric in base_df.columns:
+    compare_models = [m for m in base_paper if m in our_df.index]
+    paper_vals = [base_df.loc[m, metric] for m in compare_models]
+    our_vals   = [our_df.loc[m, metric]  for m in compare_models]
+
+    x = np.arange(len(compare_models))
+    width = 0.35
+    fig, ax = plt.subplots(figsize=(12, 5))
+    ax.bar(x - width/2, paper_vals, width, label='Base Paper', color='#4472C4', alpha=0.85)
+    ax.bar(x + width/2, our_vals,   width, label='Our Clone',  color='#ED7D31', alpha=0.85)
+    ax.set_title(f'Comparison: {metric}', fontsize=14, fontweight='bold')
+    ax.set_xticks(x)
+    ax.set_xticklabels(compare_models, rotation=40, ha='right')
+    ax.set_ylim(0, 1.15)
+    ax.legend()
+    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    plt.tight_layout()
+    plt.savefig(f'comparison_{metric}.png', dpi=150, bbox_inches='tight')
+    plt.show()
+--- Outputs ---
+=======================================================
+BASE PAPER COMPARISON
+=======================================================
+
+Model                      Metric         Paper    Ours    Delta
+-----------------------------------------------------------------
+✓ Decision Tree             Accuracy       0.792   0.789   -0.003
+✓ Decision Tree             Precision      0.887   0.891   +0.004
+✓ Decision Tree             Recall         0.873   0.864   -0.009
+✓ Decision Tree             TPR            0.873   0.864   -0.009
+~ Decision Tree             TNR            0.227   0.277   +0.050
+
+~ Balanced Random Forest    Accuracy       0.783   0.728   -0.055
+✗ Balanced Random Forest    Precision      0.810   0.929   +0.119
+~ Balanced Random Forest    Recall         0.790   0.745   -0.045
+✗ Balanced Random Forest    TPR            0.854   0.745   -0.109
+✗ Balanced Random Forest    TNR            0.320   0.610   +0.290
+
+✓ XGBoost                   Accuracy       0.869   0.863   -0.006
+✓ XGBoost                   Precision      0.883   0.880   -0.003
+✓ XGBoost                   Recall         0.980   0.975   -0.005
+✓ XGBoost                   TPR            0.980   0.975   -0.005
+✓ XGBoost                   TNR            0.112   0.096   -0.016
+
+~ Voting (Hard)             Accuracy       0.831   0.810   -0.021
+✓ Voting (Hard)             Precision      0.900   0.894   -0.006
+✓ Voting (Hard)             Recall         0.906   0.888   -0.018
+✓ Voting (Hard)             TPR            0.906   0.888   -0.018
+~ Voting (Hard)             TNR            0.330   0.279   -0.051
+
+✓ Voting (Soft)             Accuracy       0.826   0.814   -0.012
+✓ Voting (Soft)             Precision      0.897   0.891   -0.006
+✓ Voting (Soft)             Recall         0.904   0.896   -0.008
+✓ Voting (Soft)             TPR            0.904   0.896   -0.008
+~ Voting (Soft)             TNR            0.289   0.253   -0.036
+
+✓ Stacking                  Accuracy       0.872   0.869   -0.003
+✓ Stacking                  Precision      0.875   0.875   -0.000
+✓ Stacking                  Recall         0.995   0.993   -0.002
+✓ Stacking                  TPR            0.995   0.993   -0.002
+✓ Stacking                  TNR            0.029   0.027   -0.002
+
+✓ CNN                       Accuracy       0.874   0.871   -0.003
+✓ CNN                       Precision      0.874   0.873   -0.001
+✓ CNN                       Recall         1.000   0.997   -0.003
+✓ CNN                       TPR            1.000   0.997   -0.003
+✓ CNN                       TNR            0.000   0.012   +0.012
+
+✓ CNN-LSTM                  Accuracy       0.874   0.872   -0.002
+✓ CNN-LSTM                  Precision      0.874   0.873   -0.001
+✓ CNN-LSTM                  Recall         1.000   0.999   -0.001
+✓ CNN-LSTM                  TPR            1.000   0.999   -0.001
+✓ CNN-LSTM                  TNR            0.000   0.003   +0.003
+
+
+<Figure size 1200x500 with 1 Axes>
+<Figure size 1200x500 with 1 Axes>
+<Figure size 1200x500 with 1 Axes>
+<Figure size 1200x500 with 1 Axes>
+<Figure size 1200x500 with 1 Axes>
+
+--- Cell 10 ---
+print("=" * 55)
+print("FEATURE IMPORTANCE ANALYSIS")
+print("=" * 55)
+
+# Train a fresh BRF standalone for feature importance
+brf_fi = BalancedRandomForestClassifier(n_estimators=100, random_state=42)
+brf_fi.fit(X_train, y_train)
+
+feat_imp = pd.Series(brf_fi.feature_importances_, index=feature_names).sort_values(ascending=False)
+print("\nFeature importances (descending):")
+print(feat_imp.round(4).to_string())
+
+bottom_4 = feat_imp.tail(4).index.tolist()
+print(f"\nThe 4 least important features: {bottom_4}")
+
+# Plot
+feat_imp.plot(kind='barh', figsize=(10, 6), color='steelblue', edgecolor='black')
+plt.title('Feature Importance (Balanced Random Forest)')
+plt.xlabel('Importance Score')
+plt.tight_layout()
+plt.savefig('feature_importance.png', dpi=150, bbox_inches='tight')
+plt.show()
+
+# ── Re-evaluate Voting (Hard) without the 4 least important features
+print("\nRe-evaluating Voting (Hard) after dropping 4 least important features:")
+fn_array = np.array(feature_names)
+keep_idx = [i for i, f in enumerate(feature_names) if f not in bottom_4]
+
+X_train_red = X_train[:, keep_idx]
+X_test_red  = X_test[:,  keep_idx]
+
+dt_red  = DecisionTreeClassifier(random_state=42)
+brf_red = BalancedRandomForestClassifier(n_estimators=100, random_state=42)
+xgb_red = XGBClassifier(eval_metric='logloss', random_state=42, use_label_encoder=False)
+
+vh_red = VotingClassifier(
+    estimators=[('dt', dt_red), ('brf', brf_red), ('xgb', xgb_red)],
+    voting='hard'
+)
+vh_red.fit(X_train_red, y_train)
+m_red = evaluate(y_test, vh_red.predict(X_test_red))
+m_full = global_metrics['Voting (Hard)']
+
+print(f"  Full features  -> Accuracy: {m_full['Accuracy']:.4f}  TNR: {m_full['TNR']:.4f}")
+print(f"  Reduced (−4)   -> Accuracy: {m_red['Accuracy']:.4f}  TNR: {m_red['TNR']:.4f}")
+print(f"  Delta Accuracy: {m_red['Accuracy'] - m_full['Accuracy']:+.4f}  (near-zero = paper claim validated)")
+--- Outputs ---
+=======================================================
+FEATURE IMPORTANCE ANALYSIS
+=======================================================
+
+Feature importances (descending):
+Age of Casualty        0.3650
+Year                   0.1393
+Type of Vehicle        0.1311
+Casualty Class         0.0757
+Number of Vehicles     0.0710
+1st Road Class         0.0681
+Lighting Conditions    0.0533
+Road Surface           0.0355
+Sex of Casualty        0.0318
+Weather Conditions     0.0291
+
+The 4 least important features: ['Lighting Conditions', 'Road Surface', 'Sex of Casualty', 'Weather Conditions']
+
+<Figure size 1000x600 with 1 Axes>
+
+Re-evaluating Voting (Hard) after dropping 4 least important features:
+  Full features  -> Accuracy: 0.8102  TNR: 0.2790
+  Reduced (−4)   -> Accuracy: 0.8108  TNR: 0.2774
+  Delta Accuracy: +0.0006  (near-zero = paper claim validated)
+
+
+--- Cell 11 ---
+print("=" * 55)
+print("5-FOLD STRATIFIED CROSS-VALIDATION")
+print("=" * 55)
+print("Proving results are stable, not from a lucky split.\n")
+
+def tnr_scorer(y_true, y_pred):
+    cm = confusion_matrix(y_true, y_pred)
+    if cm.shape == (2, 2):
+        tn, fp, fn, tp = cm.ravel()
+        return tn / (tn + fp) if (tn + fp) > 0 else 0.0
+    return 0.0
+
+scoring = {
+    'accuracy': 'accuracy',
+    'tnr': make_scorer(tnr_scorer)
+}
+skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+cv_models = [
+    ("Voting (Hard)", voting_hard),
+    ("Voting (Soft)", voting_soft),
+    ("Stacking",      stacking),
+]
+
+cv_summary = {}
+for name, model in cv_models:
+    print(f"Running 5-fold CV for {name}...")
+    cv_res = cross_validate(model, X_full, y, cv=skf, scoring=scoring, n_jobs=-1)
+    mean_acc = cv_res['test_accuracy'].mean()
+    std_acc  = cv_res['test_accuracy'].std()
+    mean_tnr = cv_res['test_tnr'].mean()
+    std_tnr  = cv_res['test_tnr'].std()
+    cv_summary[name] = {
+        'CV Accuracy': f"{mean_acc:.4f} ± {std_acc:.4f}",
+        'CV TNR':      f"{mean_tnr:.4f} ± {std_tnr:.4f}"
+    }
+    print(f"  Accuracy : {mean_acc:.4f} ± {std_acc:.4f}")
+    print(f"  TNR      : {mean_tnr:.4f} ± {std_tnr:.4f}\n")
+
+print("\nCross-Validation Summary:")
+display(pd.DataFrame(cv_summary).T)
+--- Outputs ---
+=======================================================
+5-FOLD STRATIFIED CROSS-VALIDATION
+=======================================================
+Proving results are stable, not from a lucky split.
+
+Running 5-fold CV for Voting (Hard)...
+  Accuracy : 0.8149 ± 0.0037
+  TNR      : 0.2771 ± 0.0246
+
+Running 5-fold CV for Voting (Soft)...
+  Accuracy : 0.8190 ± 0.0037
+  TNR      : 0.2573 ± 0.0244
+
+Running 5-fold CV for Stacking...
+  Accuracy : 0.8721 ± 0.0002
+  TNR      : 0.0000 ± 0.0000
+
+
+Cross-Validation Summary:
+
+                   CV Accuracy           CV TNR
+Voting (Hard)  0.8149 ± 0.0037  0.2771 ± 0.0246
+Voting (Soft)  0.8190 ± 0.0037  0.2573 ± 0.0244
+Stacking       0.8721 ± 0.0002  0.0000 ± 0.0000
+
